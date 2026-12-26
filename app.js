@@ -10,7 +10,6 @@ document.getElementById('btnInspectDevice').addEventListener('click', async () =
     const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
     let output = `Selected Folder: ${dirHandle.name}\n\n`;
 
-    // Check GarminDevice.xml for Adventures schema definition
     try {
       const deviceFile = await dirHandle.getFileHandle('GarminDevice.xml');
       const text = await (await deviceFile.getFile()).text();
@@ -22,19 +21,18 @@ document.getElementById('btnInspectDevice').addEventListener('click', async () =
       output += 'GarminDevice.xml not found in selected root (make sure you selected the "Garmin" folder).\n\n';
     }
 
-    // Check existing .adv files
     try {
       const advDir = await dirHandle.getDirectoryHandle('Adventures');
       output += '--- Existing Files in Garmin/Adventures ---\n';
       for await (const entry of advDir.values()) {
         output += `• ${entry.name}\n`;
-        if (entry.kind === 'file' && entry.name.endsWith('.adv')) {
+        if (entry.kind === 'file' && entry.name.toUpperCase().endsWith('.ADV')) {
           const sampleText = await (await entry.getFile()).text();
           output += `\nSample (${entry.name}):\n${sampleText.slice(0, 1500)}\n`;
         }
       }
     } catch {
-      output += 'No Garmin/Adventures subfolder found yet.\n';
+      output += 'No Garmin/Adventures subfolder found yet (will be created automatically on write).\n';
     }
 
     logEl.textContent = output;
@@ -59,7 +57,6 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
     const xmlText = await file.text();
     const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
 
-    // Grab track name and track points if present
     const docTrkName = xmlDoc.querySelector('trk > name')?.textContent;
     if (docTrkName && !trkName) trkName = docTrkName;
 
@@ -71,14 +68,11 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
     }));
     allTrkpts.push(...trkpts);
 
-    // Grab standard waypoints AND Groundspeak geocaches
     const wpts = Array.from(xmlDoc.querySelectorAll('wpt')).map((wpt, idx) => {
       const gsCache = wpt.getElementsByTagNameNS('*', 'cache')[0];
       const cacheName = gsCache?.getElementsByTagNameNS('*', 'name')[0]?.textContent;
       const gcCode = wpt.querySelector('name')?.textContent || `WPT-${idx + 1}`;
       const wptType = wpt.querySelector('type')?.textContent || (gsCache ? 'Geocache|Traditional Cache' : 'user');
-
-      // Serialize raw Groundspeak XML block intact if this waypoint is a geocache
       const rawExtensionXml = gsCache ? serializer.serializeToString(gsCache) : null;
 
       return {
@@ -106,8 +100,8 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
   if (!trkName) trkName = files[0].name.replace(/\.gpx$/i, '');
 
   parsedData = {
-    adventureGuid: crypto.randomUUID(),
-    trackGuid: crypto.randomUUID(),
+    adventureGuid: crypto.randomUUID().toUpperCase(),
+    trackGuid: crypto.randomUUID().toUpperCase(),
     trkName,
     trkpts: allTrkpts,
     waypoints: allWaypoints,
@@ -117,7 +111,6 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
   const cacheCount = allWaypoints.filter((w) => w.isGeocache).length;
   const wptCount = allWaypoints.length - cacheCount;
 
-  // Auto-switch Activity Type to Geocaching if geocaches were loaded
   if (cacheCount > 0) {
     document.getElementById('advActivity').value = 'Geocaching';
   }
@@ -158,7 +151,7 @@ window.moveWpt = (idx, dir) => {
   renderWaypoints();
 };
 
-// --- 3. Build Paired .adv & .gpx XML (With Groundspeak Namespace) ---
+// --- 3. Build Paired .ADV & .GPX XML ---
 function buildAdventurePackage() {
   const title = document.getElementById('advName').value.trim() || parsedData.trkName;
   const desc = document.getElementById('advDesc').value.trim();
@@ -198,13 +191,13 @@ function buildAdventurePackage() {
     .join('\n');
 
   const gpxString = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<gpx xmlns="http://topografix.com"
+<gpx xmlns="http://www.topografix.com/GPX/1/1"
      xmlns:gpxx="http://garmin.com"
      xmlns:groundspeak="http://groundspeak.com"
      creator="GarminAdventureMakerWeb"
      version="1.1"
      xmlns:xsi="http://w3.org"
-     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com http://groundspeak.com http://groundspeak.com">
+     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://garmin.com http://garmin.com">
   <metadata>
     <link href="https://github.com">
       <text>Garmin Adventure Maker</text>
@@ -247,7 +240,7 @@ ${trkptXml}
   <StartPosition lat="${startPt.lat}" lon="${startPt.lon}" />
   <EndPosition lat="${endPt.lat}" lon="${endPt.lon}" />
   <MainTrack>
-    <GpxFile>${parsedData.adventureGuid}.gpx</GpxFile>
+    <GpxFile>${parsedData.adventureGuid}.GPX</GpxFile>
     <TrackName>${escapeXml(title)}</TrackName>
   </MainTrack>
   <Items>
@@ -272,17 +265,17 @@ document.getElementById('btnWriteGarmin').addEventListener('click', async () => 
 
     const pkg = buildAdventurePackage();
 
-    const advFileHandle = await advDir.getFileHandle(`${pkg.baseName}.adv`, { create: true });
+    const advFileHandle = await advDir.getFileHandle(`${pkg.baseName}.ADV`, { create: true });
     const advWritable = await advFileHandle.createWritable();
     await advWritable.write(pkg.advString);
     await advWritable.close();
 
-    const gpxFileHandle = await gpxDir.getFileHandle(`${pkg.baseName}.gpx`, { create: true });
+    const gpxFileHandle = await gpxDir.getFileHandle(`${pkg.baseName}.GPX`, { create: true });
     const gpxWritable = await gpxFileHandle.createWritable();
     await gpxWritable.write(pkg.gpxString);
     await gpxWritable.close();
 
-    status.textContent = `✅ Success! Wrote ${pkg.baseName}.adv and .gpx to your Garmin. Safely eject USB to test.`;
+    status.textContent = `✅ Success! Wrote ${pkg.baseName}.ADV and .GPX to your Garmin. Safely eject USB to test.`;
   } catch (err) {
     status.textContent = `❌ Write failed: ${err.message}`;
   }
@@ -291,8 +284,8 @@ document.getElementById('btnWriteGarmin').addEventListener('click', async () => 
 // --- Fallback Download ---
 document.getElementById('btnDownloadPair').addEventListener('click', () => {
   const pkg = buildAdventurePackage();
-  triggerDownload(`${pkg.baseName}.adv`, pkg.advString, 'application/xml');
-  triggerDownload(`${pkg.baseName}.gpx`, pkg.gpxString, 'application/gpx+xml');
+  triggerDownload(`${pkg.baseName}.ADV`, pkg.advString, 'application/xml');
+  triggerDownload(`${pkg.baseName}.GPX`, pkg.gpxString, 'application/gpx+xml');
 });
 
 function triggerDownload(filename, content, mime) {
