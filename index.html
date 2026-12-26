@@ -10,7 +10,7 @@
   <main class="container">
     <header>
       <h1>🏔️ Garmin Adventure Maker</h1>
-      <p>Convert standard GPX files into native Garmin Adventures (<code>.adv</code> + <code>.gpx</code>) directly via USB.</p>
+      <p>Convert standard GPX tracks and geocaches into native Garmin Adventures (<code>.adv</code> + <code>.gpx</code>) directly via USB.</p>
     </header>
 
     <!-- Step 1: Device Inspector (Helps verify exact eTrex 32x schema) -->
@@ -21,10 +21,11 @@
       <pre id="deviceLog" class="log hidden"></pre>
     </section>
 
-    <!-- Step 2: Load GPX -->
+    <!-- Step 2: Load GPX & Geocaches -->
     <section class="card">
-      <h2>2. Load Standard GPX File</h2>
-      <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" />
+      <h2>2. Load Route & Geocache GPX Files</h2>
+      <p class="hint">Select your route <code>.gpx</code> plus any geocache <code>.gpx</code> files (or a single Pocket Query).</p>
+      <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" multiple />
       <div id="gpxSummary" class="summary hidden"></div>
     </section>
 
@@ -67,8 +68,8 @@
         <textarea id="advDesc" rows="3" placeholder="Trail notes, terrain, or highlights..."></textarea>
       </label>
 
-      <h3>Ordered Waypoints (Stages)</h3>
-      <p class="hint">Waypoints extracted from your GPX will appear as ordered stops in the Adventure.</p>
+      <h3>Ordered Waypoints & Geocaches (Stages)</h3>
+      <p class="hint">Waypoints and geocaches extracted from your GPX files will appear as ordered stages in the Adventure.</p>
       <ul id="waypointList" class="wpt-list"></ul>
     </section>
 
