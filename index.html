@@ -71,8 +71,13 @@
         <textarea id="advDesc" rows="3" placeholder="Trail notes, terrain, or highlights..."></textarea>
       </label>
 
-      <h3>Ordered Waypoints & Geocaches (Stages)</h3>
-      <p class="hint">Waypoints and geocaches extracted from your GPX files will appear as ordered stages in the Adventure.</p>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem;">
+        <div>
+          <h3 style="margin: 0;">Ordered Waypoints & Geocaches (Stages)</h3>
+          <p class="hint" style="margin: 0.25rem 0 0;">Reorder stages or remove unwanted parking/trailhead waypoints.</p>
+        </div>
+        <button type="button" id="btnStripNonCaches" class="secondary" disabled>🧹 Remove All Non-Cache Waypoints</button>
+      </div>
       <ul id="waypointList" class="wpt-list"></ul>
     </section>
 
@@ -88,3 +93,4 @@
   <script src="app.js"></script>
 </body>
 </html>
+
