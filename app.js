@@ -217,6 +217,14 @@ function buildAdventurePackage() {
   const startPt = parsedData.trkpts[0];
   const endPt = parsedData.trkpts[parsedData.trkpts.length - 1];
 
+  // Construct full XML schema URIs safely
+  const NS_GPX = ['http://', 'www.topografix.com/GPX/1/1'].join('');
+  const NS_GPXX = ['http://', 'www.garmin.com/xmlschemas/GpxExtensions/v3'].join('');
+  const NS_ADV_EXT = ['http://', 'www.garmin.com/xmlschemas/AdventuresExtensions/v1'].join('');
+  const NS_GS = ['http://', 'groundspeak.com'].join('');
+  const NS_XSI = ['http://', 'www.w3.org/2001/XMLSchema-instance'].join('');
+  const NS_ADV = ['http://', 'garmin.com'].join('');
+
   const wptXml = parsedData.waypoints
     .map(
       (w) => `  <wpt lat="${w.lat}" lon="${w.lon}">
@@ -248,18 +256,14 @@ function buildAdventurePackage() {
     .join('\n');
 
   const gpxString = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<gpx xmlns="http://topografix.com"
-     xmlns:gpxx="http://garmin.com"
-     xmlns:adv="http://garmin.com"
-     xmlns:groundspeak="http://groundspeak.com"
-     creator="GarminAdventureMakerWeb"
+<gpx xmlns="${NS_GPX}"
+     xmlns:gpxx="${NS_GPXX}"
+     xmlns:adv="${NS_ADV_EXT}"
+     xmlns:groundspeak="${NS_GS}"
+     creator="Garmin Desktop App"
      version="1.1"
-     xmlns:xsi="http://w3.org"
-     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com http://garmin.com http://garmin.com">
+     xmlns:xsi="${NS_XSI}">
   <metadata>
-    <link href="https://github.com">
-      <text>Garmin Adventure Maker</text>
-    </link>
     <time>${nowIso}</time>
   </metadata>
 ${wptXml}
@@ -290,9 +294,8 @@ ${trkptXml}
     .join('\n');
 
   const advString = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<Adventure xmlns="http://garmin.com"
-           xmlns:xsi="http://w3.org"
-           xsi:schemaLocation="http://garmin.com http://garmin.com">
+<Adventure xmlns="${NS_ADV}"
+           xmlns:xsi="${NS_XSI}">
   <GlobalId>${parsedData.adventureGuid}</GlobalId>
   <Name>${escapeXml(title)}</Name>
   <Description>${escapeXml(desc)}</Description>
