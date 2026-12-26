@@ -10,13 +10,13 @@
   <main class="container">
     <header>
       <h1>🏔️ Garmin Adventure Maker</h1>
-      <p>Convert standard GPX tracks and geocaches into native Garmin Adventures (<code>.adv</code> + <code>.gpx</code>) directly via USB.</p>
+      <p>Convert standard GPX tracks and geocaches into native Garmin Adventures (<code>.ADV</code> + <code>.GPX</code>) directly via USB.</p>
     </header>
 
     <!-- Step 1: Device Inspector (Helps verify exact eTrex 32x schema) -->
     <section class="card">
       <h2>1. Device Diagnostic (Optional First-Run Check)</h2>
-      <p class="hint">Connect your eTrex 32x and select its root <code>Garmin</code> folder to inspect your firmware's Adventure schema or existing <code>.adv</code> files.</p>
+      <p class="hint">Connect your eTrex 32x and select its root <code>Garmin</code> folder to inspect your firmware's Adventure schema or existing <code>.ADV</code> files.</p>
       <button id="btnInspectDevice" class="secondary">🔍 Inspect Connected Garmin Folder</button>
       <pre id="deviceLog" class="log hidden"></pre>
     </section>
@@ -24,8 +24,11 @@
     <!-- Step 2: Load GPX & Geocaches -->
     <section class="card">
       <h2>2. Load Route & Geocache GPX Files</h2>
-      <p class="hint">Select your route <code>.gpx</code> plus any geocache <code>.gpx</code> files (or a single Pocket Query).</p>
-      <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" multiple />
+      <p class="hint">Add your route <code>.gpx</code> and geocache <code>.gpx</code> files one by one or all at once.</p>
+      <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+        <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" multiple />
+        <button type="button" id="btnClearGpx" class="secondary">🗑️ Clear All</button>
+      </div>
       <div id="gpxSummary" class="summary hidden"></div>
     </section>
 
@@ -35,7 +38,7 @@
       <div class="grid">
         <label>
           Adventure Title
-          <input type="text" id="advName" placeholder="e.g., Wicklow Way Stage 1" required />
+          <input type="text" id="advName" placeholder="e.g., Bray Head Geocaching Trail" required />
         </label>
         <label>
           Activity Type
@@ -77,7 +80,7 @@
     <section class="card actions">
       <h2>4. Write to eTrex 32x</h2>
       <button id="btnWriteGarmin" class="primary" disabled>💾 Write Adventure to Garmin USB</button>
-      <button id="btnDownloadPair" class="secondary" disabled>⬇️ Download .adv & .gpx Files</button>
+      <button id="btnDownloadPair" class="secondary" disabled>⬇️ Download .ADV & .GPX Files</button>
       <p id="statusMsg" class="status"></p>
     </section>
   </main>
