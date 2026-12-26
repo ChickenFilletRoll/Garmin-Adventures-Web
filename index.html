@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garmin Adventure Maker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>🏔️ Garmin Adventure Maker</h1>
+      <p>Convert standard GPX files into native Garmin Adventures (<code>.adv</code> + <code>.gpx</code>) directly via USB.</p>
+    </header>
+
+    <!-- Step 1: Device Inspector (Helps verify exact eTrex 32x schema) -->
+    <section class="card">
+      <h2>1. Device Diagnostic (Optional First-Run Check)</h2>
+      <p class="hint">Connect your eTrex 32x and select its root <code>Garmin</code> folder to inspect your firmware's Adventure schema or existing <code>.adv</code> files.</p>
+      <button id="btnInspectDevice" class="secondary">🔍 Inspect Connected Garmin Folder</button>
+      <pre id="deviceLog" class="log hidden"></pre>
+    </section>
+
+    <!-- Step 2: Load GPX -->
+    <section class="card">
+      <h2>2. Load Standard GPX File</h2>
+      <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" />
+      <div id="gpxSummary" class="summary hidden"></div>
+    </section>
+
+    <!-- Step 3: Adventure Metadata -->
+    <section class="card" id="metaSection">
+      <h2>3. Adventure Details</h2>
+      <div class="grid">
+        <label>
+          Adventure Title
+          <input type="text" id="advName" placeholder="e.g., Wicklow Way Stage 1" required />
+        </label>
+        <label>
+          Activity Type
+          <select id="advActivity">
+            <option value="Hiking">Hiking</option>
+            <option value="Mountaineering">Mountaineering</option>
+            <option value="Cycling">Cycling</option>
+            <option value="MountainBiking">Mountain Biking</option>
+            <option value="Geocaching">Geocaching</option>
+            <option value="OffRoad">Off-Road</option>
+          </select>
+        </label>
+        <label>
+          Difficulty (1–5)
+          <select id="advDifficulty">
+            <option value="1">1 - Easy</option>
+            <option value="2">2 - Moderate</option>
+            <option value="3" selected>3 - Challenging</option>
+            <option value="4">4 - Difficult</option>
+            <option value="5">5 - Extreme</option>
+          </select>
+        </label>
+        <label>
+          Est. Duration (Minutes)
+          <input type="number" id="advDuration" value="180" min="1" />
+        </label>
+      </div>
+      <label class="full">
+        Description
+        <textarea id="advDesc" rows="3" placeholder="Trail notes, terrain, or highlights..."></textarea>
+      </label>
+
+      <h3>Ordered Waypoints (Stages)</h3>
+      <p class="hint">Waypoints extracted from your GPX will appear as ordered stops in the Adventure.</p>
+      <ul id="waypointList" class="wpt-list"></ul>
+    </section>
+
+    <!-- Step 4: Export / Write -->
+    <section class="card actions">
+      <h2>4. Write to eTrex 32x</h2>
+      <button id="btnWriteGarmin" class="primary" disabled>💾 Write Adventure to Garmin USB</button>
+      <button id="btnDownloadPair" class="secondary" disabled>⬇️ Download .adv & .gpx Files</button>
+      <p id="statusMsg" class="status"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
