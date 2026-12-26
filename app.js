@@ -50,7 +50,14 @@ document.getElementById('btnClearGpx').addEventListener('click', () => {
   document.getElementById('waypointList').innerHTML = '';
   document.getElementById('btnWriteGarmin').disabled = true;
   document.getElementById('btnDownloadPair').disabled = true;
+  document.getElementById('btnStripNonCaches').disabled = true;
   document.getElementById('statusMsg').textContent = '';
+});
+
+document.getElementById('btnStripNonCaches').addEventListener('click', () => {
+  if (!parsedData) return;
+  parsedData.waypoints = parsedData.waypoints.filter((w) => w.isGeocache);
+  updateSummaryAndUI();
 });
 
 document.getElementById('gpxInput').addEventListener('change', async (e) => {
@@ -60,7 +67,6 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
   const parser = new DOMParser();
   const serializer = new XMLSerializer();
 
-  // Initialize state if first upload, otherwise append to existing data
   if (!parsedData) {
     parsedData = {
       adventureGuid: crypto.randomUUID().toUpperCase(),
@@ -75,13 +81,11 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
     const xmlText = await file.text();
     const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
 
-    // Grab track name if we don't have one yet
     const docTrkName = xmlDoc.querySelector('trk > name, rte > name')?.textContent;
     if (docTrkName && !parsedData.trkName) {
       parsedData.trkName = docTrkName;
     }
 
-    // Extract track points (<trkpt>) or fallback to route points (<rtept>)
     let pts = Array.from(xmlDoc.querySelectorAll('trkpt'));
     if (pts.length === 0) {
       pts = Array.from(xmlDoc.querySelectorAll('rtept'));
@@ -101,7 +105,6 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
       }
     }
 
-    // Extract standard waypoints AND Groundspeak geocaches
     const wpts = Array.from(xmlDoc.querySelectorAll('wpt')).map((wpt, idx) => {
       const gsCache = wpt.getElementsByTagNameNS('*', 'cache')[0];
       const cacheName = gsCache?.getElementsByTagNameNS('*', 'name')[0]?.textContent;
@@ -124,7 +127,6 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
       };
     });
 
-    // Deduplicate waypoints by gcCode/name so re-uploading doesn't duplicate caches
     for (const w of wpts) {
       if (!parsedData.waypoints.some((existing) => existing.gcCode === w.gcCode)) {
         parsedData.waypoints.push(w);
@@ -132,7 +134,6 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
     }
   }
 
-  // Allow file input to trigger 'change' again even if same file is re-selected
   e.target.value = '';
 
   const titleInput = document.getElementById('advName');
@@ -140,12 +141,17 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
     titleInput.value = parsedData.trkName;
   }
 
-  const cacheCount = parsedData.waypoints.filter((w) => w.isGeocache).length;
-  const wptCount = parsedData.waypoints.length - cacheCount;
-
-  if (cacheCount > 0) {
+  if (parsedData.waypoints.some((w) => w.isGeocache)) {
     document.getElementById('advActivity').value = 'Geocaching';
   }
+
+  updateSummaryAndUI();
+});
+
+function updateSummaryAndUI() {
+  if (!parsedData) return;
+  const cacheCount = parsedData.waypoints.filter((w) => w.isGeocache).length;
+  const wptCount = parsedData.waypoints.length - cacheCount;
 
   const summary = document.getElementById('gpxSummary');
   summary.classList.remove('hidden');
@@ -162,8 +168,9 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
     document.getElementById('btnDownloadPair').disabled = false;
   }
 
+  document.getElementById('btnStripNonCaches').disabled = wptCount === 0;
   renderWaypoints();
-});
+}
 
 function renderWaypoints() {
   const list = document.getElementById('waypointList');
@@ -176,9 +183,10 @@ function renderWaypoints() {
     const badge = wpt.isGeocache ? '🧭 Geocache' : '📍 Waypoint';
     const li = document.createElement('li');
     li.innerHTML = `<span><strong>#${index + 1}</strong> [${badge}] ${escapeXml(wpt.displayName)}</span>
-      <span>
+      <span style="display: flex; gap: 0.25rem;">
         <button type="button" class="secondary" onclick="moveWpt(${index}, -1)" ${index === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="secondary" onclick="moveWpt(${index}, 1)" ${index === parsedData.waypoints.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="secondary" style="color:#f87171;" onclick="removeWpt(${index})" title="Remove">✕</button>
       </span>`;
     list.appendChild(li);
   });
@@ -190,6 +198,11 @@ window.moveWpt = (idx, dir) => {
   if (target < 0 || target >= arr.length) return;
   [arr[idx], arr[target]] = [arr[target], arr[idx]];
   renderWaypoints();
+};
+
+window.removeWpt = (idx) => {
+  parsedData.waypoints.splice(idx, 1);
+  updateSummaryAndUI();
 };
 
 // --- 3. Build Paired .ADV & .GPX XML ---
@@ -238,7 +251,7 @@ function buildAdventurePackage() {
      creator="GarminAdventureMakerWeb"
      version="1.1"
      xmlns:xsi="http://w3.org"
-     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com http://groundspeak.com http://groundspeak.com">
+     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com">
   <metadata>
     <link href="https://github.com">
       <text>Garmin Adventure Maker</text>
