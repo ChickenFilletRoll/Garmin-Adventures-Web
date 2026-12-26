@@ -113,7 +113,7 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
       const rawExtensionXml = gsCache ? serializer.serializeToString(gsCache) : null;
 
       return {
-        id: crypto.randomUUID(),
+        id: crypto.randomUUID().toUpperCase(),
         isGeocache: Boolean(gsCache),
         gcCode,
         displayName: gsCache && cacheName ? `${gcCode} - ${cacheName}` : gcCode,
@@ -229,6 +229,9 @@ function buildAdventurePackage() {
       <gpxx:WaypointExtension>
         <gpxx:DisplayMode>SymbolAndName</gpxx:DisplayMode>
       </gpxx:WaypointExtension>
+      <adv:AdventureExtension>
+        <adv:GlobalId>${w.id}</adv:GlobalId>
+      </adv:AdventureExtension>
       ${w.rawExtensionXml ? w.rawExtensionXml : ''}
     </extensions>
   </wpt>`
@@ -247,11 +250,12 @@ function buildAdventurePackage() {
   const gpxString = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 <gpx xmlns="http://topografix.com"
      xmlns:gpxx="http://garmin.com"
+     xmlns:adv="http://garmin.com"
      xmlns:groundspeak="http://groundspeak.com"
      creator="GarminAdventureMakerWeb"
      version="1.1"
      xmlns:xsi="http://w3.org"
-     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com">
+     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com http://garmin.com http://garmin.com">
   <metadata>
     <link href="https://github.com">
       <text>Garmin Adventure Maker</text>
@@ -265,6 +269,9 @@ ${wptXml}
       <gpxx:TrackExtension>
         <gpxx:DisplayColor>DarkRed</gpxx:DisplayColor>
       </gpxx:TrackExtension>
+      <adv:AdventureExtension>
+        <adv:GlobalId>${parsedData.trackGuid}</adv:GlobalId>
+      </adv:AdventureExtension>
     </extensions>
     <trkseg>
 ${trkptXml}
@@ -275,6 +282,7 @@ ${trkptXml}
   const itemEntries = parsedData.waypoints
     .map(
       (w, idx) => `    <Item>
+      <WaypointGlobalId>${w.id}</WaypointGlobalId>
       <WaypointName>${escapeXml(w.gcCode)}</WaypointName>
       <Order>${idx}</Order>
     </Item>`
@@ -294,6 +302,7 @@ ${trkptXml}
   <StartPosition lat="${startPt.lat}" lon="${startPt.lon}" />
   <EndPosition lat="${endPt.lat}" lon="${endPt.lon}" />
   <MainTrack>
+    <TrackGlobalId>${parsedData.trackGuid}</TrackGlobalId>
     <GpxFile>${parsedData.adventureGuid}.GPX</GpxFile>
     <TrackName>${escapeXml(title)}</TrackName>
   </MainTrack>
