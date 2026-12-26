@@ -41,7 +41,18 @@ document.getElementById('btnInspectDevice').addEventListener('click', async () =
   }
 });
 
-// --- 2. Parse Uploaded GPX & Geocache Files ---
+// --- 2. Parse & Append Uploaded GPX & Geocache Files ---
+document.getElementById('btnClearGpx').addEventListener('click', () => {
+  parsedData = null;
+  document.getElementById('gpxInput').value = '';
+  document.getElementById('advName').value = '';
+  document.getElementById('gpxSummary').classList.add('hidden');
+  document.getElementById('waypointList').innerHTML = '';
+  document.getElementById('btnWriteGarmin').disabled = true;
+  document.getElementById('btnDownloadPair').disabled = true;
+  document.getElementById('statusMsg').textContent = '';
+});
+
 document.getElementById('gpxInput').addEventListener('change', async (e) => {
   const files = Array.from(e.target.files);
   if (!files.length) return;
@@ -49,29 +60,52 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
   const parser = new DOMParser();
   const serializer = new XMLSerializer();
 
-  let trkName = '';
-  let allTrkpts = [];
-  let allWaypoints = [];
+  // Initialize state if first upload, otherwise append to existing data
+  if (!parsedData) {
+    parsedData = {
+      adventureGuid: crypto.randomUUID().toUpperCase(),
+      trackGuid: crypto.randomUUID().toUpperCase(),
+      trkName: '',
+      trkpts: [],
+      waypoints: [],
+    };
+  }
 
   for (const file of files) {
     const xmlText = await file.text();
     const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
 
-    const docTrkName = xmlDoc.querySelector('trk > name')?.textContent;
-    if (docTrkName && !trkName) trkName = docTrkName;
+    // Grab track name if we don't have one yet
+    const docTrkName = xmlDoc.querySelector('trk > name, rte > name')?.textContent;
+    if (docTrkName && !parsedData.trkName) {
+      parsedData.trkName = docTrkName;
+    }
 
-    const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt')).map((pt) => ({
+    // Extract track points (<trkpt>) or fallback to route points (<rtept>)
+    let pts = Array.from(xmlDoc.querySelectorAll('trkpt'));
+    if (pts.length === 0) {
+      pts = Array.from(xmlDoc.querySelectorAll('rtept'));
+    }
+
+    const mappedPts = pts.map((pt) => ({
       lat: pt.getAttribute('lat'),
       lon: pt.getAttribute('lon'),
       ele: pt.querySelector('ele')?.textContent || null,
       time: pt.querySelector('time')?.textContent || null,
     }));
-    allTrkpts.push(...trkpts);
 
+    if (mappedPts.length > 0) {
+      parsedData.trkpts.push(...mappedPts);
+      if (!parsedData.trkName) {
+        parsedData.trkName = file.name.replace(/\.gpx$/i, '');
+      }
+    }
+
+    // Extract standard waypoints AND Groundspeak geocaches
     const wpts = Array.from(xmlDoc.querySelectorAll('wpt')).map((wpt, idx) => {
       const gsCache = wpt.getElementsByTagNameNS('*', 'cache')[0];
       const cacheName = gsCache?.getElementsByTagNameNS('*', 'name')[0]?.textContent;
-      const gcCode = wpt.querySelector('name')?.textContent || `WPT-${idx + 1}`;
+      const gcCode = wpt.querySelector('name')?.textContent || `WPT-${parsedData.waypoints.length + idx + 1}`;
       const wptType = wpt.querySelector('type')?.textContent || (gsCache ? 'Geocache|Traditional Cache' : 'user');
       const rawExtensionXml = gsCache ? serializer.serializeToString(gsCache) : null;
 
@@ -89,27 +123,25 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
         rawExtensionXml,
       };
     });
-    allWaypoints.push(...wpts);
+
+    // Deduplicate waypoints by gcCode/name so re-uploading doesn't duplicate caches
+    for (const w of wpts) {
+      if (!parsedData.waypoints.some((existing) => existing.gcCode === w.gcCode)) {
+        parsedData.waypoints.push(w);
+      }
+    }
   }
 
-  if (allTrkpts.length === 0) {
-    alert('No <trkpt> track points found. Please include at least one GPX file containing a route/track.');
-    return;
+  // Allow file input to trigger 'change' again even if same file is re-selected
+  e.target.value = '';
+
+  const titleInput = document.getElementById('advName');
+  if (!titleInput.value.trim() && parsedData.trkName) {
+    titleInput.value = parsedData.trkName;
   }
 
-  if (!trkName) trkName = files[0].name.replace(/\.gpx$/i, '');
-
-  parsedData = {
-    adventureGuid: crypto.randomUUID().toUpperCase(),
-    trackGuid: crypto.randomUUID().toUpperCase(),
-    trkName,
-    trkpts: allTrkpts,
-    waypoints: allWaypoints,
-  };
-
-  document.getElementById('advName').value = trkName;
-  const cacheCount = allWaypoints.filter((w) => w.isGeocache).length;
-  const wptCount = allWaypoints.length - cacheCount;
+  const cacheCount = parsedData.waypoints.filter((w) => w.isGeocache).length;
+  const wptCount = parsedData.waypoints.length - cacheCount;
 
   if (cacheCount > 0) {
     document.getElementById('advActivity').value = 'Geocaching';
@@ -117,17 +149,26 @@ document.getElementById('gpxInput').addEventListener('change', async (e) => {
 
   const summary = document.getElementById('gpxSummary');
   summary.classList.remove('hidden');
-  summary.textContent = `Loaded "${trkName}": ${allTrkpts.length} track points, ${cacheCount} geocaches, ${wptCount} standard waypoints.`;
+
+  if (parsedData.trkpts.length === 0) {
+    summary.style.color = '#fbbf24';
+    summary.textContent = `Loaded ${cacheCount} geocaches and ${wptCount} waypoints — now upload your route .gpx file to enable export.`;
+    document.getElementById('btnWriteGarmin').disabled = true;
+    document.getElementById('btnDownloadPair').disabled = true;
+  } else {
+    summary.style.color = '#34d399';
+    summary.textContent = `Ready! "${parsedData.trkName || 'Route'}": ${parsedData.trkpts.length} track points, ${cacheCount} geocaches, ${wptCount} standard waypoints.`;
+    document.getElementById('btnWriteGarmin').disabled = false;
+    document.getElementById('btnDownloadPair').disabled = false;
+  }
 
   renderWaypoints();
-  document.getElementById('btnWriteGarmin').disabled = false;
-  document.getElementById('btnDownloadPair').disabled = false;
 });
 
 function renderWaypoints() {
   const list = document.getElementById('waypointList');
   list.innerHTML = '';
-  if (!parsedData.waypoints.length) {
+  if (!parsedData || !parsedData.waypoints.length) {
     list.innerHTML = '<li style="color:#94a3b8;">No waypoints or geocaches loaded (Adventure will use track only).</li>';
     return;
   }
@@ -191,13 +232,13 @@ function buildAdventurePackage() {
     .join('\n');
 
   const gpxString = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<gpx xmlns="http://www.topografix.com/GPX/1/1"
+<gpx xmlns="http://topografix.com"
      xmlns:gpxx="http://garmin.com"
      xmlns:groundspeak="http://groundspeak.com"
      creator="GarminAdventureMakerWeb"
      version="1.1"
      xmlns:xsi="http://w3.org"
-     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://garmin.com http://garmin.com">
+     xsi:schemaLocation="http://topografix.com http://topografix.com http://garmin.com http://garmin.com http://groundspeak.com http://groundspeak.com">
   <metadata>
     <link href="https://github.com">
       <text>Garmin Adventure Maker</text>
